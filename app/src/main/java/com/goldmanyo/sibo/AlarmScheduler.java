@@ -19,6 +19,17 @@ public final class AlarmScheduler {
     private AlarmScheduler() {
     }
 
+    /** 알람 아이콘을 눌렀을 때 앱 화면이 열리도록 하는 인텐트. */
+    private static PendingIntent showIntent(Context context) {
+        Intent open = new Intent(context, MainActivity.class);
+        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        return PendingIntent.getActivity(
+                context,
+                1002,
+                open,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
     public static PendingIntent pendingIntent(Context context) {
         Intent intent = new Intent(context, SiboReceiver.class);
         intent.setAction(ACTION_SIBO);
@@ -53,7 +64,7 @@ public final class AlarmScheduler {
         }
 
         try {
-            am.setAlarmClock(new AlarmManager.AlarmClockInfo(next, pi), pi);
+            am.setAlarmClock(new AlarmManager.AlarmClockInfo(next, showIntent(context)), pi);
         } catch (SecurityException e) {
             // 정확한 알람 권한이 없으면 최대한 가까운 시각으로라도 등록한다.
             try {
