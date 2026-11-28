@@ -242,11 +242,13 @@ public class MainActivity extends Activity {
 
         if (!enabled) {
             tvStatus.setText("시보가 꺼져 있습니다");
+            tvStatus.setTextColor(getColor(R.color.text_sub));
             tvNext.setText("켜면 다음 시보 시각을 알려 드립니다");
         } else {
             long next = SiboTime.nextTrigger(this);
             if (next <= 0L) {
                 tvStatus.setText("울릴 시각이 없습니다");
+                tvStatus.setTextColor(getColor(R.color.warn));
                 tvNext.setText("정시나 30분 중 하나를 골라 주세요");
             } else {
                 tvStatus.setText("다음 시보 " + SiboTime.clockText(next));
