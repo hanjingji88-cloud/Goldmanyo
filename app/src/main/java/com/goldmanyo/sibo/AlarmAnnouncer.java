@@ -115,12 +115,11 @@ public final class AlarmAnnouncer {
             return;
         }
         if (ttsFailed) {
-            // 음성을 못 쓰면 비프음으로라도 채운다.
+            // 음성을 못 쓰면 비프음으로라도 울리게 한다. (알람이 조용히 지나가지 않도록)
             if (mode == AlarmItem.SOUND_VOICE) {
-                finish();
-            } else {
-                scheduleNext();
+                mode = AlarmItem.SOUND_BOTH;
             }
+            scheduleNext();
             return;
         }
         if (ttsWait++ < TTS_WAIT_RETRIES) {
@@ -131,12 +130,11 @@ public final class AlarmAnnouncer {
                 }
             }, 250L);
         } else {
-            Log.w(TAG, "TTS not ready; skipping speech");
+            Log.w(TAG, "TTS not ready; falling back to chime");
             if (mode == AlarmItem.SOUND_VOICE) {
-                finish();
-            } else {
-                scheduleNext();
+                mode = AlarmItem.SOUND_BOTH;
             }
+            scheduleNext();
         }
     }
 
