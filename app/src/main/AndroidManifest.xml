@@ -33,6 +33,12 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".AlarmEditActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity"
+            android:screenOrientation="portrait" />
+
         <receiver
             android:name=".SiboReceiver"
             android:enabled="true"
@@ -48,6 +54,15 @@
 
         <service
             android:name=".SiboService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <receiver
+            android:name=".CustomAlarmReceiver"
+            android:exported="false" />
+
+        <service
+            android:name=".CustomAlarmService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 

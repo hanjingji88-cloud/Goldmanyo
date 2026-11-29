@@ -16,8 +16,10 @@ import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.View;
+import android.view.LayoutInflater;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.Switch;
@@ -26,6 +28,7 @@ import android.widget.TimePicker;
 import android.widget.Toast;
 
 import java.util.Calendar;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -53,7 +56,14 @@ public class MainActivity extends Activity {
     private Button btnNightEnd;
     private Button btnTest;
 
+    private LinearLayout llAlarmList;
+    private TextView tvAlarmEmpty;
+    private TextView tvAlarmNext;
+    private LinearLayout llRinging;
+    private TextView tvRinging;
+
     private boolean binding;
+    private boolean lastRinging;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable ticker = new Runnable() {
@@ -85,6 +95,12 @@ public class MainActivity extends Activity {
         btnNightStart = findViewById(R.id.btn_night_start);
         btnNightEnd = findViewById(R.id.btn_night_end);
         btnTest = findViewById(R.id.btn_test);
+
+        llAlarmList = findViewById(R.id.ll_alarm_list);
+        tvAlarmEmpty = findViewById(R.id.tv_alarm_empty);
+        tvAlarmNext = findViewById(R.id.tv_alarm_next);
+        llRinging = findViewById(R.id.ll_ringing);
+        tvRinging = findViewById(R.id.tv_ringing);
 
         SiboNotification.ensureChannel(this);
         loadSettings();
@@ -181,6 +197,9 @@ public class MainActivity extends Activity {
 
         btnTest.setOnClickListener(v -> runTest());
 
+        findViewById(R.id.btn_alarm_add).setOnClickListener(v -> openAlarmEditor(0));
+        findViewById(R.id.btn_stop_ring).setOnClickListener(v -> stopRinging());
+
         findViewById(R.id.btn_perm_alarm).setOnClickListener(v -> openExactAlarmSettings());
         findViewById(R.id.btn_perm_notif).setOnClickListener(v -> openNotificationPermission());
         findViewById(R.id.btn_perm_battery).setOnClickListener(v -> openBatterySettings());
@@ -230,6 +249,109 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ---- 지정 알람 목록 ----
+
+    private void openAlarmEditor(int alarmId) {
+        Intent intent = new Intent(this, AlarmEditActivity.class);
+        intent.putExtra(AlarmEditActivity.EXTRA_ID, alarmId);
+        try {
+            startActivity(intent);
+        } catch (Throwable t) {
+            Log.w(TAG, "open editor failed", t);
+            toast("알람 편집 화면을 열지 못했습니다.");
+        }
+    }
+
+    private void refreshAlarms() {
+        List<AlarmItem> items = AlarmStore.all(this);
+        llAlarmList.removeAllViews();
+        LayoutInflater inflater = LayoutInflater.from(this);
+        long now = System.currentTimeMillis();
+        long nearest = Long.MAX_VALUE;
+
+        for (final AlarmItem item : items) {
+            View row = inflater.inflate(R.layout.row_alarm, llAlarmList, false);
+            TextView tvTime = row.findViewById(R.id.tv_row_time);
+            TextView tvSummary = row.findViewById(R.id.tv_row_summary);
+            TextView tvText = row.findViewById(R.id.tv_row_text);
+            Switch sw = row.findViewById(R.id.sw_row);
+
+            tvTime.setText(item.timeText());
+            tvTime.setTextColor(getColor(item.enabled ? R.color.text_main : R.color.text_sub));
+            tvSummary.setText(item.summary());
+            if (item.text != null && !item.text.trim().isEmpty()) {
+                tvText.setVisibility(View.VISIBLE);
+                tvText.setText("\u201C" + item.text.trim() + "\u201D");
+            } else {
+                tvText.setVisibility(View.GONE);
+            }
+
+            sw.setChecked(item.enabled);
+            sw.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                AlarmStore.setEnabled(MainActivity.this, item.id, isChecked);
+                AlarmItem saved = AlarmStore.find(MainActivity.this, item.id);
+                if (saved != null) {
+                    if (isChecked) {
+                        long next = CustomAlarmScheduler.schedule(MainActivity.this, saved);
+                        toast(next > 0L
+                                ? "알람을 켰습니다. 다음은 " + SiboTime.clockText(next) + "입니다."
+                                : "울릴 시각을 계산하지 못했습니다.");
+                    } else {
+                        CustomAlarmScheduler.cancel(MainActivity.this, saved.id);
+                        toast("알람을 껐습니다.");
+                    }
+                }
+                refreshAlarms();
+            });
+
+            row.setOnClickListener(v -> openAlarmEditor(item.id));
+            llAlarmList.addView(row);
+
+            if (item.enabled) {
+                long next = AlarmTimeCalc.nextTrigger(
+                        now, item.hour, item.minute, item.repeatType, item.daysMask,
+                        java.util.TimeZone.getDefault());
+                if (next > 0L && next < nearest) {
+                    nearest = next;
+                }
+            }
+        }
+
+        tvAlarmEmpty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+        if (nearest != Long.MAX_VALUE) {
+            tvAlarmNext.setText("다음 " + SiboTime.clockText(nearest) + " · "
+                    + SiboTime.remainingText(nearest));
+        } else {
+            tvAlarmNext.setText(items.isEmpty() ? "" : "켜 둔 알람 없음");
+        }
+    }
+
+    private void updateRinging() {
+        boolean ringing = CustomAlarmService.ringing;
+        if (lastRinging && !ringing) {
+            // 울림이 끝나면 1회성 알람이 꺼진 것 등을 목록에 반영한다.
+            refreshAlarms();
+        }
+        lastRinging = ringing;
+        llRinging.setVisibility(ringing ? View.VISIBLE : View.GONE);
+        if (ringing) {
+            String text = CustomAlarmService.ringingText;
+            tvRinging.setText(text == null || text.isEmpty()
+                    ? "지정 알람이 울리고 있습니다"
+                    : "울리는 중 · " + text);
+        }
+    }
+
+    private void stopRinging() {
+        try {
+            stopService(new Intent(this, CustomAlarmService.class));
+        } catch (Throwable t) {
+            Log.w(TAG, "stop ringing failed", t);
+        }
+        updateRinging();
+        refreshAlarms();
+    }
+
     // ---- 상태 표시 ----
 
     private void updateStatus() {
@@ -272,6 +394,7 @@ public class MainActivity extends Activity {
             }
         }
         updatePermissionRows();
+        updateRinging();
     }
 
     private void updatePermissionRows() {
@@ -390,6 +513,9 @@ public class MainActivity extends Activity {
             // 앱을 다시 열면 예약을 한 번 더 확실히 잡아 둔다.
             AlarmScheduler.schedule(this);
         }
+        // 앱을 다시 열 때 지정 알람 목록과 예약도 다시 맞춘다.
+        CustomAlarmScheduler.rescheduleAll(this);
+        refreshAlarms();
         handler.removeCallbacks(ticker);
         handler.post(ticker);
     }

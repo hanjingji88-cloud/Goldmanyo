@@ -40,6 +40,7 @@ public class SiboReceiver extends BroadcastReceiver {
                 || Intent.ACTION_TIMEZONE_CHANGED.equals(action)
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
             AlarmScheduler.schedule(context);
+            CustomAlarmScheduler.rescheduleAll(context);
         }
     }
 
