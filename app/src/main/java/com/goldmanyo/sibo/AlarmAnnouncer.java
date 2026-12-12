@@ -31,6 +31,7 @@ public final class AlarmAnnouncer {
 
     private TextToSpeech tts;
     private ChimePlayer chime;
+    private VibratorPlayer vibrator;
     private Listener listener;
     private String text;
     private int mode;
@@ -62,10 +63,30 @@ public final class AlarmAnnouncer {
         this.startAt = SystemClock.elapsedRealtime();
         this.finished = false;
 
+        if (mode == AlarmItem.SOUND_VIBRATE) {
+            // 소리·음성 없이 정한 울림 시간만큼만 진동하고 멈춘다.
+            startVibrate();
+            return;
+        }
         if (mode != AlarmItem.SOUND_TONE) {
             initTts();
         }
         handler.post(cycle);
+    }
+
+    /** 지정 알람을 진동만으로 울린다. 시간이 다 되면 스스로 finish 된다. */
+    private void startVibrate() {
+        if (vibrator != null) {
+            return;
+        }
+        int seconds = Math.max(1, (int) Math.round(durationMs / 1000.0));
+        vibrator = new VibratorPlayer();
+        vibrator.start(app, seconds, new Runnable() {
+            @Override
+            public void run() {
+                finish();
+            }
+        });
     }
 
     public boolean isFinished() {
@@ -246,6 +267,10 @@ public final class AlarmAnnouncer {
         }
         finished = true;
         handler.removeCallbacksAndMessages(null);
+        if (vibrator != null) {
+            vibrator.stop();
+            vibrator = null;
+        }
         if (tts != null) {
             try {
                 tts.stop();

@@ -50,14 +50,17 @@ public class SiboService extends Service {
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "goldmanyo:sibo");
             wakeLock.setReferenceCounted(false);
             try {
-                wakeLock.acquire(30000L);
+                // 진동만 모드는 정한 초(최대 60초) 동안 계속 깨어 있어야 한다.
+                long holdMs = Math.max(30000L,
+                        VibrationPattern.durationMs(Prefs.vibrateSeconds(this)) + 15000L);
+                wakeLock.acquire(holdMs);
             } catch (Throwable t) {
                 Log.w(TAG, "wakelock failed", t);
             }
         }
 
         announcer = new Announcer(this);
-        announcer.announce(Prefs.mode(this), text, new Announcer.Listener() {
+        announcer.announce(Prefs.mode(this), text, Prefs.vibrateSeconds(this), new Announcer.Listener() {
             @Override
             public void onFinished() {
                 stopSoon();

@@ -29,6 +29,7 @@ public final class Announcer {
 
     private TextToSpeech tts;
     private ChimePlayer chime;
+    private VibratorPlayer vibrator;
     private Listener listener;
     private String text;
     private int mode;
@@ -40,18 +41,32 @@ public final class Announcer {
     }
 
     public void announce(int mode, String text, Listener listener) {
+        announce(mode, text, SiboVibrate.DEFAULT_SECONDS, listener);
+    }
+
+    public void announce(int mode, String text, int vibrateSeconds, Listener listener) {
         this.mode = mode;
         this.text = text;
         this.listener = listener;
 
+        long hardStopMs = HARD_STOP_MS;
+        if (mode == Prefs.MODE_VIBRATE) {
+            // 진동만 모드는 정한 초 동안 울린 뒤 끝난다. 그보다 넉넉히 기다린다.
+            hardStopMs = Math.max(HARD_STOP_MS,
+                    VibrationPattern.durationMs(SiboVibrate.clamp(vibrateSeconds)) + 5000L);
+        }
         handler.postDelayed(new Runnable() {
             @Override
             public void run() {
                 Log.w(TAG, "hard stop after timeout");
                 finish();
             }
-        }, HARD_STOP_MS);
+        }, hardStopMs);
 
+        if (mode == Prefs.MODE_VIBRATE) {
+            startVibrate(vibrateSeconds);
+            return;
+        }
         if (mode == Prefs.MODE_VOICE) {
             startSpeech();
             return;
@@ -144,6 +159,20 @@ public final class Announcer {
         }
     }
 
+    /** 소리·음성 없이 정한 초 동안만 진동한다. */
+    private void startVibrate(int seconds) {
+        if (finished) {
+            return;
+        }
+        vibrator = new VibratorPlayer();
+        vibrator.start(app, SiboVibrate.clamp(seconds), new Runnable() {
+            @Override
+            public void run() {
+                finish();
+            }
+        });
+    }
+
     public void finish() {
         if (finished) {
             return;
@@ -151,6 +180,10 @@ public final class Announcer {
         finished = true;
         handler.removeCallbacksAndMessages(null);
 
+        if (vibrator != null) {
+            vibrator.stop();
+            vibrator = null;
+        }
         if (tts != null) {
             try {
                 tts.stop();

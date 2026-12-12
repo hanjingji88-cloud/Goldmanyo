@@ -22,6 +22,7 @@ import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
+import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.TimePicker;
@@ -52,6 +53,10 @@ public class MainActivity extends Activity {
     private RadioButton rbBoth;
     private RadioButton rbVoice;
     private RadioButton rbTone;
+    private RadioButton rbVibrate;
+    private LinearLayout llVibrate;
+    private SeekBar sbVibrate;
+    private TextView tvVibrateSec;
     private Button btnNightStart;
     private Button btnNightEnd;
     private Button btnTest;
@@ -92,6 +97,10 @@ public class MainActivity extends Activity {
         rbBoth = findViewById(R.id.rb_both);
         rbVoice = findViewById(R.id.rb_voice);
         rbTone = findViewById(R.id.rb_tone);
+        rbVibrate = findViewById(R.id.rb_vibrate);
+        llVibrate = findViewById(R.id.ll_vibrate);
+        sbVibrate = findViewById(R.id.sb_vibrate);
+        tvVibrateSec = findViewById(R.id.tv_vibrate_sec);
         btnNightStart = findViewById(R.id.btn_night_start);
         btnNightEnd = findViewById(R.id.btn_night_end);
         btnTest = findViewById(R.id.btn_test);
@@ -118,9 +127,16 @@ public class MainActivity extends Activity {
             rbVoice.setChecked(true);
         } else if (mode == Prefs.MODE_TONE) {
             rbTone.setChecked(true);
+        } else if (mode == Prefs.MODE_VIBRATE) {
+            rbVibrate.setChecked(true);
         } else {
             rbBoth.setChecked(true);
         }
+
+        int vibrateSec = Prefs.vibrateSeconds(this);
+        sbVibrate.setProgress(vibrateSec - SiboVibrate.MIN_SECONDS);
+        tvVibrateSec.setText(SiboVibrate.text(vibrateSec));
+        llVibrate.setVisibility(mode == Prefs.MODE_VIBRATE ? View.VISIBLE : View.GONE);
 
         swNight.setChecked(Prefs.nightEnabled(this));
         btnNightStart.setText(SiboTime.hhmm(Prefs.nightStart(this)));
@@ -176,11 +192,41 @@ public class MainActivity extends Activity {
                 Prefs.setMode(this, Prefs.MODE_VOICE);
             } else if (checkedId == R.id.rb_tone) {
                 Prefs.setMode(this, Prefs.MODE_TONE);
+            } else if (checkedId == R.id.rb_vibrate) {
+                Prefs.setMode(this, Prefs.MODE_VIBRATE);
             } else {
                 Prefs.setMode(this, Prefs.MODE_BOTH);
             }
+            llVibrate.setVisibility(checkedId == R.id.rb_vibrate ? View.VISIBLE : View.GONE);
             updateStatus();
         });
+
+        sbVibrate.setMax(SiboVibrate.MAX_SECONDS - SiboVibrate.MIN_SECONDS);
+        sbVibrate.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                int seconds = SiboVibrate.clamp(progress + SiboVibrate.MIN_SECONDS);
+                tvVibrateSec.setText(SiboVibrate.text(seconds));
+                if (fromUser && !binding) {
+                    Prefs.setVibrateSeconds(MainActivity.this, seconds);
+                    updateStatus();
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+            }
+        });
+
+        bindVibratePreset(R.id.btn_v3, 3);
+        bindVibratePreset(R.id.btn_v5, 5);
+        bindVibratePreset(R.id.btn_v10, 10);
+        bindVibratePreset(R.id.btn_v30, 30);
+        bindVibratePreset(R.id.btn_v60, 60);
 
         swNight.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (binding) {
@@ -242,11 +288,41 @@ public class MainActivity extends Activity {
         service.putExtra(SiboService.EXTRA_AT, System.currentTimeMillis());
         try {
             startForegroundService(service);
-            toast("시보음을 들려 드립니다.");
+            if (Prefs.mode(this) == Prefs.MODE_VIBRATE) {
+                toast(SiboVibrate.text(Prefs.vibrateSeconds(this)) + " 동안 진동으로 알려 드립니다.");
+            } else {
+                toast("시보음을 들려 드립니다.");
+            }
         } catch (Throwable t) {
             Log.w(TAG, "test failed", t);
             toast("테스트 재생을 시작하지 못했습니다.");
         }
+    }
+
+    private void bindVibratePreset(int viewId, final int seconds) {
+        Button button = findViewById(viewId);
+        button.setOnClickListener(v -> {
+            int s = SiboVibrate.clamp(seconds);
+            sbVibrate.setProgress(s - SiboVibrate.MIN_SECONDS);
+            tvVibrateSec.setText(SiboVibrate.text(s));
+            Prefs.setVibrateSeconds(MainActivity.this, s);
+            updateStatus();
+        });
+    }
+
+    /** 지금 고른 소리 방식을 짧게 적는다. */
+    private String modeText() {
+        int mode = Prefs.mode(this);
+        if (mode == Prefs.MODE_VOICE) {
+            return "음성만";
+        }
+        if (mode == Prefs.MODE_TONE) {
+            return "시보음만";
+        }
+        if (mode == Prefs.MODE_VIBRATE) {
+            return "진동만 " + SiboVibrate.text(Prefs.vibrateSeconds(this));
+        }
+        return "시보음+음성";
     }
 
     // ---- 지정 알람 목록 ----
@@ -279,6 +355,8 @@ public class MainActivity extends Activity {
             tvTime.setText(item.timeText());
             tvTime.setTextColor(getColor(item.enabled ? R.color.text_main : R.color.text_sub));
             tvSummary.setText(item.summary());
+            // 진동만 알람은 목록에서 한눈에 구분되도록 색을 달리한다.
+            tvSummary.setTextColor(getColor(item.isVibrateOnly() ? R.color.amber : R.color.text_sub));
             if (item.text != null && !item.text.trim().isEmpty()) {
                 tvText.setVisibility(View.VISIBLE);
                 tvText.setText("\u201C" + item.text.trim() + "\u201D");
@@ -383,6 +461,7 @@ public class MainActivity extends Activity {
                 } else if (!Prefs.onHour(this) && Prefs.onHalf(this)) {
                     sb.append("30분만");
                 }
+                sb.append(" · ").append(modeText());
                 if (Prefs.nightEnabled(this)) {
                     sb.append(" · 야간 무음 ")
                             .append(SiboTime.hhmm(Prefs.nightStart(this)))

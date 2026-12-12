@@ -9,6 +9,8 @@ public final class AlarmItem {
     public static final int SOUND_BOTH = 0;
     public static final int SOUND_VOICE = 1;
     public static final int SOUND_TONE = 2;
+    /** 소리·음성 없이 진동만 */
+    public static final int SOUND_VIBRATE = 3;
 
     public int id;
     public int hour;
@@ -42,6 +44,11 @@ public final class AlarmItem {
                 + " · " + soundText(mode);
     }
 
+    /** 고른 방식이 소리 없이 진동만 내는지. 목록에서 눈에 띄게 보여 줄 때 쓴다. */
+    public boolean isVibrateOnly() {
+        return mode == SOUND_VIBRATE;
+    }
+
     /** 목록에 보여 줄 알람 문구. 비어 있으면 기본 멘트. */
     public String announceText() {
         if (text == null || text.trim().isEmpty()) {
@@ -56,6 +63,8 @@ public final class AlarmItem {
                 return "음성만";
             case SOUND_TONE:
                 return "비프음만";
+            case SOUND_VIBRATE:
+                return "진동만";
             case SOUND_BOTH:
             default:
                 return "비프음+음성";

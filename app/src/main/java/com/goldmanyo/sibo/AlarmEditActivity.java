@@ -145,6 +145,8 @@ public class AlarmEditActivity extends Activity {
                 ((RadioButton) findViewById(R.id.rb_sound_voice)).setChecked(true);
             } else if (item.mode == AlarmItem.SOUND_TONE) {
                 ((RadioButton) findViewById(R.id.rb_sound_tone)).setChecked(true);
+            } else if (item.mode == AlarmItem.SOUND_VIBRATE) {
+                ((RadioButton) findViewById(R.id.rb_sound_vibrate)).setChecked(true);
             } else {
                 rbSound_both().setChecked(true);
             }
@@ -281,6 +283,9 @@ public class AlarmEditActivity extends Activity {
         }
         if (checked == R.id.rb_sound_tone) {
             return AlarmItem.SOUND_TONE;
+        }
+        if (checked == R.id.rb_sound_vibrate) {
+            return AlarmItem.SOUND_VIBRATE;
         }
         return AlarmItem.SOUND_BOTH;
     }

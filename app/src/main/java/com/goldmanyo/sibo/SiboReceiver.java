@@ -70,7 +70,9 @@ public class SiboReceiver extends BroadcastReceiver {
             lock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "goldmanyo:sibo-inline");
             lock.setReferenceCounted(false);
             try {
-                lock.acquire(20000L);
+                long holdMs = Math.max(20000L,
+                        VibrationPattern.durationMs(Prefs.vibrateSeconds(context)) + 15000L);
+                lock.acquire(holdMs);
             } catch (Throwable ignored) {
             }
         } else {
@@ -78,7 +80,10 @@ public class SiboReceiver extends BroadcastReceiver {
         }
 
         final Announcer announcer = new Announcer(context);
-        announcer.announce(Prefs.mode(context), SiboTime.speakText(at), new Announcer.Listener() {
+        // 방송 리시버에서 직접 울리는 대체 경로는 10초 안에 끝내야 ANR 이 나지 않는다.
+        int inlineVibrateSec = Math.min(Prefs.vibrateSeconds(context), 10);
+        announcer.announce(Prefs.mode(context), SiboTime.speakText(at),
+                inlineVibrateSec, new Announcer.Listener() {
             @Override
             public void onFinished() {
                 try {

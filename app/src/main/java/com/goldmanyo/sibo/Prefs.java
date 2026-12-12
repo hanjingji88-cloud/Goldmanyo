@@ -18,6 +18,7 @@ public final class Prefs {
     public static final String KEY_NIGHT_START = "night_start";
     public static final String KEY_NIGHT_END = "night_end";
     public static final String KEY_LAST_SLOT = "last_slot";
+    public static final String KEY_VIBRATE_SEC = "vibrate_sec";
 
     /** 시보음 + 음성 안내 */
     public static final int MODE_BOTH = 0;
@@ -25,6 +26,8 @@ public final class Prefs {
     public static final int MODE_VOICE = 1;
     /** 시보음만 */
     public static final int MODE_TONE = 2;
+    /** 진동만 (소리·음성 없이 진동만) */
+    public static final int MODE_VIBRATE = 3;
 
     public static final int DEFAULT_NIGHT_START = 23 * 60;
     public static final int DEFAULT_NIGHT_END = 7 * 60;
@@ -67,6 +70,15 @@ public final class Prefs {
 
     public static void setMode(Context context, int value) {
         get(context).edit().putInt(KEY_MODE, value).apply();
+    }
+
+    /** 진동만 모드에서 울리는 시간(초). 1~60초, 기본 3초. */
+    public static int vibrateSeconds(Context context) {
+        return SiboVibrate.clamp(get(context).getInt(KEY_VIBRATE_SEC, SiboVibrate.DEFAULT_SECONDS));
+    }
+
+    public static void setVibrateSeconds(Context context, int seconds) {
+        get(context).edit().putInt(KEY_VIBRATE_SEC, SiboVibrate.clamp(seconds)).apply();
     }
 
     public static boolean nightEnabled(Context context) {

@@ -389,41 +389,49 @@
                 android:id="@+id/rg_sound"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:orientation="vertical">
 
                 <RadioButton
                     android:id="@+id/rb_sound_voice"
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minWidth="0dp"
-                    android:paddingLeft="0dp"
                     android:text="음성만"
                     android:textColor="@color/text_main"
-                    android:textSize="12sp" />
+                    android:textSize="14sp" />
 
                 <RadioButton
                     android:id="@+id/rb_sound_both"
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minWidth="0dp"
-                    android:paddingLeft="0dp"
                     android:text="비프음+음성"
                     android:textColor="@color/text_main"
-                    android:textSize="12sp" />
+                    android:textSize="14sp" />
 
                 <RadioButton
                     android:id="@+id/rb_sound_tone"
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minWidth="0dp"
-                    android:paddingLeft="0dp"
                     android:text="비프음만"
                     android:textColor="@color/text_main"
-                    android:textSize="12sp" />
+                    android:textSize="14sp" />
+
+                <RadioButton
+                    android:id="@+id/rb_sound_vibrate"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="진동만 (소리·음성 없이 진동)"
+                    android:textColor="@color/text_main"
+                    android:textSize="14sp" />
             </RadioGroup>
+
+            <TextView
+                android:id="@+id/tv_sound_note"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="진동만 고르면 위에서 정한 울리는 시간 동안 진동만 울리고 자동으로 멈춥니다."
+                android:textColor="@color/text_sub"
+                android:textSize="12sp" />
         </LinearLayout>
 
         <!-- TTS 멘트 -->
